@@ -25,7 +25,9 @@ Sono selezionabili tutte le 20 squadre della Serie A 2026/27: Atalanta, Bologna,
 - VS AI oppure Versus locale per due giocatori.
 - Difficoltà Tranquilla, Competitiva o Campione.
 - Durata rapida, standard o lunga; intervallo, cambio campo, replay del gol e riepilogo finale.
-- Passaggi, filtranti, tiro caricato, scatto con stamina e cambio del giocatore.
+- Passaggi, filtranti, tiro caricato, scatto con stamina e cambio automatico sul giocatore che riceve la palla, portiere compreso.
+- Portieri controllabili quando hanno la palla, porte più ampie, pali e traversa con collisioni e reti attraversabili dagli omini.
+- Le parate dipendono da posizione, altezza e velocità del tiro: la porta resta attaccabile anche contro la CPU.
 - I contrasti usano un'area di contatto orientata. Un contrasto da dietro che manca la palla può causare un fallo; il gioco assegna punizione o rigore in base alla posizione. Le collisioni dei giocatori non assegnano il possesso da sole.
 
 ## Tastiera

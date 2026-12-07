@@ -22,7 +22,8 @@ const TEAMS=[
   {name:'Genoa',badge:'◈',main:0x9e1836,trim:0x172b52,xi:[1,3,27,22,77,25,32,2,92,10,18]},
   {name:'Frosinone',badge:'◉',main:0x174a98,trim:0xf0c941,xi:[22,20,2,30,79,73,14,7,10,24,89]}
 ];
-const FIELD={halfLength:52,halfWidth:34,goalHalfWidth:3.66,goalHeight:2.44};
+const FIELD={halfLength:52,halfWidth:34,goalHalfWidth:4.5,goalHeight:2.7};
+const GOAL_DEPTH=3.6,PLAYER_RADIUS=.55,BALL_RADIUS=.36,GOAL_POST_RADIUS=.14;
 const $=s=>document.querySelector(s);
 let mode='ai',home=0,away=1,keys=Object.create(null),state=null,scene,camera,renderer,world,playersRoot,ballRoot,ballMesh,ballShadow,clockLast=0,resizeObserver,audio,soundOn=true;
 
@@ -115,18 +116,27 @@ function createPitch(){
   for(const x of [-52,52]){const flag=new THREE.Mesh(new THREE.ConeGeometry(.45,1.2,4),mat(0xd6ff42));flag.position.set(x,.8,0);scene.add(flag)}
 }
 function createGoals(){
-  const postMat=mat(0xf6f7ef,.4),netMat=new THREE.MeshStandardMaterial({color:0xe6eadf,wireframe:true,transparent:true,opacity:.38});
+  const postMat=mat(0xf6f7ef,.4),netMat=new THREE.LineBasicMaterial({color:0xe6eadf,transparent:true,opacity:.72});
   for(const side of [-1,1]){
-    const x=side*52.8,goal=new THREE.Group();scene.add(goal);
-    for(const z of [-FIELD.goalHalfWidth,FIELD.goalHalfWidth]){const post=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,FIELD.goalHeight,8),postMat);post.position.set(x,FIELD.goalHeight/2,z);post.castShadow=true;goal.add(post)}
-    const bar=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,FIELD.goalHalfWidth*2,8),postMat);bar.rotation.x=Math.PI/2;bar.position.set(x,FIELD.goalHeight,0);goal.add(bar);
-    const net=new THREE.Mesh(new THREE.BoxGeometry(4.5,2.4,FIELD.goalHalfWidth*2),netMat);net.position.set(x+side*2.15,1.2,0);goal.add(net);
-    addLine(scene,side*52,.05,-FIELD.goalHalfWidth,.12,FIELD.goalHalfWidth*2,postMat);
+    const goal=new THREE.Group();goal.position.x=side*FIELD.halfLength;goal.scale.x=side;scene.add(goal);
+    for(const z of [-FIELD.goalHalfWidth,FIELD.goalHalfWidth]){const post=new THREE.Mesh(new THREE.CylinderGeometry(GOAL_POST_RADIUS,GOAL_POST_RADIUS,FIELD.goalHeight,8),postMat);post.position.set(0,FIELD.goalHeight/2,z);post.castShadow=true;goal.add(post)}
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(GOAL_POST_RADIUS,GOAL_POST_RADIUS,FIELD.goalHalfWidth*2,8),postMat);bar.rotation.x=Math.PI/2;bar.position.set(0,FIELD.goalHeight,0);bar.castShadow=true;goal.add(bar);
+    const vertices=[],segment=(x1,y1,z1,x2,y2,z2)=>vertices.push(x1,y1,z1,x2,y2,z2),ticks=(min,max,step)=>{const values=[];for(let v=min;v<max;v+=step)values.push(v);values.push(max);return values},zs=ticks(-FIELD.goalHalfWidth,FIELD.goalHalfWidth,.45),ys=ticks(0,FIELD.goalHeight,.45),xs=ticks(0,GOAL_DEPTH,.45);
+    for(const z of zs)segment(GOAL_DEPTH,0,z,GOAL_DEPTH,FIELD.goalHeight,z);
+    for(const y of ys)segment(GOAL_DEPTH,y,-FIELD.goalHalfWidth,GOAL_DEPTH,y,FIELD.goalHalfWidth);
+    for(const edge of [-1,1]){
+      for(const y of ys)segment(0,y,edge*FIELD.goalHalfWidth,GOAL_DEPTH,y,edge*FIELD.goalHalfWidth);
+      for(const x of xs)segment(x,0,edge*FIELD.goalHalfWidth,x,FIELD.goalHeight,edge*FIELD.goalHalfWidth);
+    }
+    for(const z of zs)segment(0,FIELD.goalHeight,z,GOAL_DEPTH,FIELD.goalHeight,z);
+    for(const x of xs)segment(x,FIELD.goalHeight,-FIELD.goalHalfWidth,x,FIELD.goalHeight,FIELD.goalHalfWidth);
+    const netGeometry=new THREE.BufferGeometry();netGeometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));goal.add(new THREE.LineSegments(netGeometry,netMat));
+    addLine(scene,side*FIELD.halfLength,.05,-FIELD.goalHalfWidth,.12,FIELD.goalHalfWidth*2,postMat);
   }
 }
 
 const formation=[
-  ['GK',1,-49,0],['DF',2,-39,-23],['DF',4,-42,-8],['DF',5,-42,8],['DF',3,-39,23],
+  ['GK',1,-50.8,0],['DF',2,-39,-23],['DF',4,-42,-8],['DF',5,-42,8],['DF',3,-39,23],
   ['MF',6,-22,-16],['MF',8,-21,0],['MF',10,-22,16],
   ['FW',7,-5,-21],['FW',9,-3,0],['FW',11,-5,21]
 ];
@@ -161,7 +171,7 @@ function createPlayers(){
 }
 function createBallModel(){
   const white=mat(0xfaf8ef,.48),black=mat(0x14191c,.6);ballMesh=new THREE.Group();
-  const sphere=new THREE.Mesh(new THREE.SphereGeometry(.36,16,12),white);sphere.castShadow=true;ballMesh.add(sphere);
+  const sphere=new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS,16,12),white);sphere.castShadow=true;ballMesh.add(sphere);
   const dirs=[[1,1,1],[1,-1,1],[-1,1,1],[-1,-1,1],[1,1,-1],[1,-1,-1],[-1,1,-1],[-1,-1,-1],[0,1.7,.7],[0,-1.7,.7],[1.7,0,-.7],[-1.7,0,-.7]];
   for(const v of dirs){const n=new THREE.Vector3(...v).normalize();const patch=new THREE.Mesh(new THREE.CircleGeometry(.075,5),black);patch.position.copy(n.clone().multiplyScalar(.352));patch.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n);ballMesh.add(patch)}
   ballRoot.add(ballMesh);
@@ -234,15 +244,37 @@ function aiInput(index){
 }
 function nearPlayer(team,x,z){const c=closest(team,x,z);return state.players[c.index]}
 
+function constrainPlayerPosition(p){
+  const pos=p.group.position,r=PLAYER_RADIUS,l=FIELD.halfLength;
+  pos.z=THREE.MathUtils.clamp(pos.z,-FIELD.halfWidth+r,FIELD.halfWidth-r);
+  pos.x=THREE.MathUtils.clamp(pos.x,-l-GOAL_DEPTH+r,l+GOAL_DEPTH-r);
+  for(const side of [-1,1])if(side*pos.x>l-r){
+    if(Math.abs(pos.z)<FIELD.goalHalfWidth-r*.75)pos.z=THREE.MathUtils.clamp(pos.z,-FIELD.goalHalfWidth+r,FIELD.goalHalfWidth-r);
+    else pos.x=side*(l-r);
+  }
+}
+function resolvePlayerGoalPosts(p){
+  const pos=p.group.position,min=PLAYER_RADIUS+GOAL_POST_RADIUS;
+  for(const side of [-1,1])for(const postZ of [-FIELD.goalHalfWidth,FIELD.goalHalfWidth]){
+    const dx=pos.x-side*FIELD.halfLength,dz=pos.z-postZ,d=Math.hypot(dx,dz);if(d>=min)continue;
+    const nx=d>.001?dx/d:-side,nz=d>.001?dz/d:0,overlap=min-d;pos.x+=nx*overlap;pos.z+=nz*overlap;
+    const inward=p.vel.x*nx+p.vel.z*nz;if(inward<0){p.vel.x-=inward*nx;p.vel.z-=inward*nz}
+  }
+  constrainPlayerPosition(p);
+}
 function movePlayer(p,input,dt,index){
   const pos=p.group.position,dir=dirFor(p.team),human=humanTeam(p.team)&&state.controlled[p.team]===index;
   let ix=input.x,iz=input.z;if(p.role==='GK'&&!human){ix=THREE.MathUtils.clamp((p.targetX-pos.x)*.5,-1,1);iz=THREE.MathUtils.clamp((p.targetZ-pos.z)*.6,-1,1)}
-  const staminaFactor=p.stamina<.15?.88:1,top=(p.tackleUntil>0?16.8:input.sprint&&p.stamina>.03?15.2:11.4)*staminaFactor;
-  if(input.sprint&&Math.hypot(ix,iz)>.2)p.stamina=Math.max(0,p.stamina-dt*.075);else p.stamina=Math.min(1,p.stamina+dt*.045);
+  const staminaFactor=p.stamina<.15?.9:1,top=(p.tackleUntil>0?20:input.sprint&&p.stamina>.03?18.4:13.6)*staminaFactor;
+  if(input.sprint&&Math.hypot(ix,iz)>.2)p.stamina=Math.max(0,p.stamina-dt*.095);else p.stamina=Math.min(1,p.stamina+dt*.055);
   p.vel.x+=ix*42*dt;p.vel.z+=iz*42*dt;const v=Math.hypot(p.vel.x,p.vel.z);if(v>top){p.vel.x=p.vel.x/v*top;p.vel.z=p.vel.z/v*top}
   const damping=Math.pow(.91,dt*60);p.vel.x*=damping;p.vel.z*=damping;pos.x+=p.vel.x*dt;pos.z+=p.vel.z*dt;
-  pos.x=THREE.MathUtils.clamp(pos.x,-FIELD.halfLength+.75,FIELD.halfLength-.75);pos.z=THREE.MathUtils.clamp(pos.z,-FIELD.halfWidth+.75,FIELD.halfWidth-.75);
-  if(p.role==='GK'){const line=p.bx,depth=human?2.6:1.5,width=human?7:3.35;pos.x=THREE.MathUtils.clamp(pos.x,line-depth,line+depth);pos.z=THREE.MathUtils.clamp(pos.z,-width,width)}
+  constrainPlayerPosition(p);
+  if(p.role==='GK'){
+    if(human){const ownSide=p.team===0?-state.attackDir:state.attackDir,goalX=ownSide*FIELD.halfLength,boxEdge=goalX-ownSide*16.5,goalInset=goalX-ownSide*PLAYER_RADIUS;pos.x=THREE.MathUtils.clamp(pos.x,Math.min(boxEdge,goalInset),Math.max(boxEdge,goalInset));pos.z=THREE.MathUtils.clamp(pos.z,-20.16+PLAYER_RADIUS,20.16-PLAYER_RADIUS)}
+    else{pos.x=THREE.MathUtils.clamp(pos.x,p.bx-2.2,p.bx+2.2);pos.z=THREE.MathUtils.clamp(pos.z,-3.35,3.35)}
+  }
+  resolvePlayerGoalPosts(p);
   if(Math.hypot(p.vel.x,p.vel.z)>.12)p.facing=Math.atan2(p.vel.x,p.vel.z);
   else if(Math.abs(input.x)>.1||Math.abs(input.z)>.1)p.facing=Math.atan2(input.x,input.z);
   p.saveTimer=Math.max(0,p.saveTimer-dt);p.saveCooldown=Math.max(0,p.saveCooldown-dt);
@@ -346,7 +378,7 @@ function resolvePlayerContacts(){
     a.group.position.x-=nx*push;a.group.position.z-=nz*push;b.group.position.x+=nx*push;b.group.position.z+=nz*push;
     const closing=(b.vel.x-a.vel.x)*nx+(b.vel.z-a.vel.z)*nz;if(closing<0){const impulse=-closing*.35;a.vel.x-=nx*impulse;a.vel.z-=nz*impulse;b.vel.x+=nx*impulse;b.vel.z+=nz*impulse}
   }
-  for(const p of players){p.group.position.x=THREE.MathUtils.clamp(p.group.position.x,-FIELD.halfLength+.75,FIELD.halfLength-.75);p.group.position.z=THREE.MathUtils.clamp(p.group.position.z,-FIELD.halfWidth+.75,FIELD.halfWidth-.75)}
+  for(const p of players)resolvePlayerGoalPosts(p);
 }
 function startGoalKick(team){
   const keeperIndex=state.players.findIndex(p=>p.team===team&&p.role==='GK');if(keeperIndex<0){resetKickoff(team);return}
@@ -371,20 +403,46 @@ function tryKeeperSave(dt){
     const keeper=state.players[i];if(keeper.role!=='GK'||keeper.saveCooldown>0)continue;
     const ownSide=keeper.team===0?-state.attackDir:state.attackDir;if(b.vel.x*ownSide<=0)continue;
     const plane=keeper.group.position.x-ownSide*.55,time=(plane-b.pos.x)/b.vel.x;if(time<-.06||time>dt+.025)continue;
-    const z=b.pos.z+b.vel.z*time,y=b.pos.y+b.vel.y*time-4.905*time*time,dz=z-keeper.group.position.z;
-    if(y<.32||y>FIELD.goalHeight+1.05||Math.abs(z)>FIELD.goalHalfWidth+.15||Math.abs(dz)>4.1)continue;
+    const z=b.pos.z+b.vel.z*time,y=b.pos.y+b.vel.y*time-4.905*time*time,dz=z-keeper.group.position.z,shotSpeed=Math.hypot(b.vel.x,b.vel.z);
+    const reach=state.difficulty==='easy'?1.65:state.difficulty==='hard'?2.35:1.95;
+    if(y<.32||y>FIELD.goalHeight+.85||Math.abs(z)>FIELD.goalHalfWidth-BALL_RADIUS*.35||Math.abs(dz)>reach+Math.max(0,24-shotSpeed)*.025)continue;
     const direction=Math.sign(dz||b.vel.z||(Math.random()<.5?-1:1));keeper.saveDirection=direction;keeper.saveHigh=y>1.35;keeper.saveTimer=.62;keeper.saveCooldown=.9;
-    b.pos.set(plane,Math.max(.38,y),z);b.vel.set(-ownSide*Math.max(6,Math.abs(b.vel.x)*.42),direction*(8+Math.abs(b.vel.z)*.22),Math.max(1.6,b.vel.y*.28));b.lastTouch=keeper.team;
-    state.toast='GRANDE PARATA';state.toastClock=1.05;beep(290,.1,'triangle',.035);return true;
+    b.pos.set(plane,Math.max(.38,y),z);b.lastTouch=keeper.team;
+    const cleanCatch=y<1.65&&Math.abs(dz)<1.25&&shotSpeed<27;
+    if(cleanCatch){
+      b.owner=i;b.receiver=null;b.vel.set(0,0,0);state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));
+      if(humanTeam(keeper.team))state.controlled[keeper.team]=i;
+      state.toast='PRESA SICURA · PORTIERE';state.toastClock=1.1;beep(350,.09,'sine',.025);
+    }else{
+      b.vel.set(-ownSide*Math.max(6,Math.abs(b.vel.x)*.42),direction*(8+Math.abs(b.vel.z)*.22),Math.max(1.6,b.vel.y*.28));
+      state.toast='GRANDE PARATA';state.toastClock=1.05;beep(290,.1,'triangle',.035);
+    }
+    return true;
   }
   return false;
 }
+function bounceBallOnGoalFrame(){
+  const b=state.ball,r=BALL_RADIUS+GOAL_POST_RADIUS;
+  for(const side of [-1,1]){
+    const goalX=side*FIELD.halfLength;
+    for(const postZ of [-FIELD.goalHalfWidth,FIELD.goalHalfWidth]){
+      if(b.pos.y<0||b.pos.y>FIELD.goalHeight)continue;
+      const dx=b.pos.x-goalX,dz=b.pos.z-postZ,d=Math.hypot(dx,dz);if(d>=r)continue;
+      const nx=d>.001?dx/d:-side,nz=d>.001?dz/d:0,dot=b.vel.x*nx+b.vel.z*nz;
+      b.pos.x=goalX+nx*r;b.pos.z=postZ+nz*r;if(dot<0){b.vel.x-=1.55*dot*nx;b.vel.z-=1.55*dot*nz}
+    }
+    if(Math.abs(b.pos.z)>FIELD.goalHalfWidth+BALL_RADIUS)continue;
+    const dx=b.pos.x-goalX,dy=b.pos.y-FIELD.goalHeight,d=Math.hypot(dx,dy);if(d>=r)continue;
+    const nx=d>.001?dx/d:-side,ny=d>.001?dy/d:1,dot=b.vel.x*nx+b.vel.y*ny;
+    b.pos.x=goalX+nx*r;b.pos.y=FIELD.goalHeight+ny*r;if(dot<0){b.vel.x-=1.55*dot*nx;b.vel.y-=1.55*dot*ny}
+  }
+}
 function checkOut(){
   const b=state.ball;
+  bounceBallOnGoalFrame();
   if(Math.abs(b.pos.z)>FIELD.halfWidth+.3){const team=1-b.lastTouch;const spotX=THREE.MathUtils.clamp(b.pos.x,-FIELD.halfLength+3,FIELD.halfLength-3);let c=closest(team,spotX,Math.sign(b.pos.z)*FIELD.halfWidth);b.pos.set(spotX,.4,Math.sign(b.pos.z)*(FIELD.halfWidth-.7));b.owner=c.index;state.toast='RIMESSA LATERALE';state.toastClock=1;return}
-  if(Math.abs(b.pos.x)>FIELD.halfLength){const side=Math.sign(b.pos.x),goal=scoredTeamForSide(side);if(Math.abs(b.pos.z)<FIELD.goalHalfWidth-.22&&b.pos.y<FIELD.goalHeight){scoreGoal(goal);return}
+  if(Math.abs(b.pos.x)>FIELD.halfLength){const side=Math.sign(b.pos.x),goal=scoredTeamForSide(side);if(Math.abs(b.pos.z)<FIELD.goalHalfWidth-BALL_RADIUS*.35&&b.pos.y>0&&b.pos.y<FIELD.goalHeight-BALL_RADIUS*.35){scoreGoal(goal);return}
     const defending=1-goal;if(b.lastTouch===goal)startGoalKick(defending);else startCorner(goal,side,Math.sign(b.pos.z)||1);return}
-  for(const side of [-1,1])for(const z of [-FIELD.goalHalfWidth,FIELD.goalHalfWidth]){if(Math.abs(b.pos.x-side*52.8)<.55&&Math.abs(b.pos.z-z)<.55&&b.pos.y<FIELD.goalHeight){b.vel.x=-b.vel.x*.65;b.vel.z+=(b.pos.z-z)*2}}
 }
 function stepBall(dt){
   const b=state.ball;if(b.owner!==null){carryBall(dt);return}
@@ -395,7 +453,7 @@ function stepBall(dt){
   let best=-1,dist=Infinity;for(let i=0;i<state.players.length;i++){const p=state.players[i],d=Math.hypot(p.group.position.x-b.pos.x,p.group.position.z-b.pos.z),reach=p.role==='GK'?1.18:.78;if(d<reach&&d<dist&&b.pos.y<(p.role==='GK'?2.15:1.28)){dist=d;best=i}}
   const receiver=Number.isInteger(b.receiver)?state.players[b.receiver]:null;
   if(receiver&&receiver.team===b.lastTouch&&b.pos.y<1.45){const receiveDistance=Math.hypot(receiver.group.position.x-b.pos.x,receiver.group.position.z-b.pos.z);if(receiveDistance<1.32&&receiveDistance<=dist+.18)best=b.receiver}
-  if(best>=0&&state.claimFrame!==state.frameId){const player=state.players[best];b.owner=best;b.receiver=null;b.vel.set(0,0,0);b.lastTouch=player.team;state.passGesture.forEach((g,team)=>{if(team!==player.team||g.player!==best)Object.assign(g,newPassGesture())});state.claimFrame=state.frameId;if(player.role!=='GK'&&humanTeam(player.team))state.controlled[player.team]=best}
+  if(best>=0&&state.claimFrame!==state.frameId){const player=state.players[best];b.owner=best;b.receiver=null;b.vel.set(0,0,0);b.lastTouch=player.team;state.passGesture.forEach((g,team)=>{if(team!==player.team||g.player!==best)Object.assign(g,newPassGesture())});state.claimFrame=state.frameId;if(humanTeam(player.team)){state.controlled[player.team]=best;if(player.role==='GK'){state.toast='PORTIERE IN POSSESSO';state.toastClock=.85}}}
 }
 function updateBallVisual(){const b=state.ball;ballMesh.position.set(b.pos.x,b.pos.y,b.pos.z);ballMesh.rotation.x+=b.spin.x*.016;ballMesh.rotation.z+=b.spin.z*.016;ballShadow.position.set(b.pos.x,.025,b.pos.z);ballShadow.material.opacity=Math.max(.06,.27-b.pos.y*.06);const s=1+Math.min(.45,b.pos.y*.08);ballShadow.scale.set(s,s,s)}
 function saveHistory(dt){state.historyClock+=dt;if(state.historyClock<.055)return;state.historyClock=0;state.history.push({time:state.clock,ball:{pos:state.ball.pos.toArray(),owner:state.ball.owner},players:state.players.map(p=>p.group.position.toArray())});while(state.history.length&&state.clock-state.history[0].time>3)state.history.shift()}
@@ -476,8 +534,8 @@ function drawScene(snapshot=null){
     camera.position.lerp(desired,.22);camera.lookAt(look);
     $('#statusText').textContent='RINVIO DAL FONDO · □ CARICA · ✕ PASSA';$('#statusText').style.color='#d9ff49';
   }else{
-    const ballX=snapshot?snapshot.ball.pos[0]:state.ball.pos.x,ballZ=snapshot?snapshot.ball.pos[2]:state.ball.pos.z,lookX=THREE.MathUtils.clamp(ballX*.32,-24,24),lookZ=THREE.MathUtils.clamp(ballZ*.22,-7,7);
-    const desired=new THREE.Vector3(lookX,36,50+lookZ+Math.abs(ballX)*.02);camera.position.lerp(desired,.075);camera.lookAt(lookX,0,lookZ);
+    const ballX=snapshot?snapshot.ball.pos[0]:state.ball.pos.x,ballZ=snapshot?snapshot.ball.pos[2]:state.ball.pos.z,controlled=snapshot?null:state.players[state.controlled[0]],playerX=controlled?.group.position.x??ballX,playerZ=controlled?.group.position.z??ballZ,lookX=THREE.MathUtils.clamp(ballX*.42+playerX*.58,-43,43),lookZ=THREE.MathUtils.clamp(ballZ*.5+playerZ*.5,-16,16);
+    const desired=new THREE.Vector3(lookX,36,50+lookZ+Math.abs(lookX)*.02);camera.position.lerp(desired,.085);camera.lookAt(lookX,0,lookZ);
     if(state.toastClock>0&&state.phase==='match'){$('#statusText').textContent=state.toast;$('#statusText').style.color='#d9ff49'}else if($('#statusText').textContent!== 'LIVE · MATCHDAY'){$('#statusText').textContent='LIVE · MATCHDAY';$('#statusText').style.color=''}
   }
   renderer.render(scene,camera);
