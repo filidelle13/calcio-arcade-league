@@ -180,7 +180,7 @@ function createBallModel(){
 
 function dirFor(team){return team===0?state.attackDir:-state.attackDir}
 function resetKickoff(team=0){
-  state.goalKick=null;state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));$('#goalKickHint').classList.add('hidden');
+  state.goalKick=null;state.freeKick=null;state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));$('#goalKickHint').classList.add('hidden');
   for(const p of state.players){p.group.position.set(p.bx,0,p.bz);p.vel.set(0,0,0);p.stamina=1;p.tackleCd=0;p.tackleUntil=0;p.charge=0;p.saveTimer=0;p.saveCooldown=0;p.group.rotation.x=0;p.group.rotation.z=0;p.group.position.y=0}
   let taker=state.players.findIndex(p=>p.team===team&&p.role==='FW'&&p.shirtNumber===9);if(taker<0)taker=state.players.findIndex(p=>p.team===team&&p.role==='FW');const p=state.players[taker],dir=dirFor(team);
   state.charge=[0,0];state.shootWas=[false,false];$('#powerFill').style.width='0%';
@@ -190,7 +190,7 @@ function resetKickoff(team=0){
 function startMatch(){
   document.querySelector('.shell').classList.add('playing');$('#menu').classList.add('hidden');$('#fulltime').classList.add('hidden');$('#pauseCurtain').classList.add('hidden');$('#game').classList.remove('hidden');
   $('#homeName').textContent=TEAMS[home].name.toUpperCase();$('#awayName').textContent=TEAMS[away].name.toUpperCase();$('#homeScore').textContent='0';$('#awayScore').textContent='0';$('#statusText').textContent='LIVE · MATCHDAY';
-  state={players:[],ball:null,score:[0,0],clock:0,duration:Number($('#duration').value),difficulty:$('#difficulty').value,phase:'match',phaseTime:0,half:1,attackDir:1,paused:false,controlled:[0,11],pressed:[{},{}],shootWas:[false,false],charge:[0,0],passGesture:[newPassGesture(),newPassGesture()],goalKick:null,history:[],replayFrames:[],replayClock:0,historyClock:0,frameId:0,claimFrame:-1,stats:{shots:[0,0],passes:[0,0],tackles:[0,0],fouls:[0,0]},toast:'',toastClock:0};
+  state={players:[],ball:null,score:[0,0],clock:0,duration:Number($('#duration').value),difficulty:$('#difficulty').value,phase:'match',phaseTime:0,half:1,attackDir:1,paused:false,controlled:[0,11],pressed:[{},{}],shootWas:[false,false],charge:[0,0],passGesture:[newPassGesture(),newPassGesture()],goalKick:null,freeKick:null,history:[],replayFrames:[],replayClock:0,historyClock:0,frameId:0,claimFrame:-1,stats:{shots:[0,0],passes:[0,0],tackles:[0,0],fouls:[0,0]},toast:'',toastClock:0};
   if(!renderer&&!makeRenderer())return;createPlayers();resetKickoff(0);$('#halfLabel').textContent='1° TEMPO';$('#fulltime').classList.add('hidden');$('#powerFill').style.width='0%';clockLast=0;requestAnimationFrame(frame);
 }
 $('#startBtn').addEventListener('click',startMatch);$('#rematchBtn').addEventListener('click',startMatch);
@@ -292,6 +292,7 @@ function shot(p,input,power){
   cancelPassGesture(p.team);
   b.owner=null;b.receiver=null;b.lastTouch=p.team;b.pos.set(pos.x+dir*.85,.45,pos.z);b.vel.set(dir*(24+charge*20),.25+charge*10,targetZ*.48+(0-b.pos.z)*.06);b.spin.set(0,0,-dir*(2.5+charge*6));
   if(state.phase==='goalKick'){state.phase='match';state.goalKick=null;$('#statusText').textContent='LIVE · MATCHDAY';$('#statusText').style.color='';$('#goalKickHint').classList.add('hidden')}
+  else if(state.phase==='freeKick')finishFreeKick();
   state.stats.shots[p.team]++;p.vel.x-=dir*1.6;p.kickTime=.28;p.tackleCd=Math.max(p.tackleCd,.2);beep(205,.09,'triangle',.025);
 }
 function newPassGesture(){return{player:-1,held:0,window:0,started:false,waiting:false,committed:false,action:null,input:null}}
@@ -323,6 +324,7 @@ function pass(p,input,loft=false,strong=false){
   delta.normalize();b.owner=null;b.lastTouch=p.team;b.receiver=target?state.players.indexOf(target):null;b.pos.set(pos.x+delta.x*.9,.4,pos.z+delta.z*.9);const speed=loft?Math.min(27,18+len*.15):strong?Math.min(34,25+len*.2):Math.min(25,16+len*.16);b.vel.set(delta.x*speed,loft?5.8:.48,delta.z*speed);b.spin.set(0,0,loft?3.2:0);
   cancelPassGesture(p.team);
   if(state.phase==='goalKick'){state.phase='match';state.goalKick=null;$('#statusText').textContent='LIVE · MATCHDAY';$('#statusText').style.color='';$('#goalKickHint').classList.add('hidden')}
+  else if(state.phase==='freeKick')finishFreeKick();
   state.stats.passes[p.team]++;p.kickTime=.28;p.tackleCd=Math.max(p.tackleCd,.18);beep(loft?450:360,.065,'sine',.02);
 }
 function carriedBallPoint(p){let fx=p.vel.x,fz=p.vel.z,speed=Math.hypot(fx,fz);if(speed<.35){fx=dirFor(p.team);fz=0}else{fx/=speed;fz/=speed}return{x:p.group.position.x+fx*.86,z:p.group.position.z+fz*.86}}
@@ -333,7 +335,8 @@ function tacklePlayer(p,input){
   const pos=p.group.position,target=owner?carriedBallPoint(owner):state.ball.pos,toBall=new THREE.Vector3(target.x-pos.x,0,target.z-pos.z),ballDistance=toBall.length();
   const ballDir=ballDistance>.01?toBall.normalize():new THREE.Vector3(Math.sin(p.facing),0,Math.cos(p.facing)),moveLen=Math.hypot(input.x,input.z),moveDir=moveLen>.12?new THREE.Vector3(input.x/moveLen,0,input.z/moveLen):ballDir;
   const forward=ballDir.multiplyScalar(.78).addScaledVector(moveDir,.22).normalize();
-  p.tackleCd=.48;p.tackleUntil=.5;p.facing=Math.atan2(forward.x,forward.z);p.group.rotation.y=p.facing;p.vel.addScaledVector(forward,13.2);
+  p.tackleApproachSpeed=Math.hypot(p.vel.x,p.vel.z);p.tackleDirX=forward.x;p.tackleDirZ=forward.z;p.tackleCd=.44;p.tackleUntil=.58;p.facing=Math.atan2(forward.x,forward.z);p.group.rotation.y=p.facing;
+  const lungeSpeed=humanTeam(p.team)?19.2:17.2;p.vel.set(forward.x*lungeSpeed,0,forward.z*lungeSpeed);
 }
 function resolveTackleContacts(){
   if(state.phase!=='match'||state.claimFrame===state.frameId)return;
@@ -343,11 +346,15 @@ function resolveTackleContacts(){
     const target=owner&&owner.team!==p.team?owner:null;
     const carried=target?carriedBallPoint(target):null,ballX=carried?carried.x:b.pos.x,ballZ=carried?carried.z:b.pos.z;
     const dx=ballX-p.group.position.x,dz=ballZ-p.group.position.z,ballDistance=Math.hypot(dx,dz),playerDistance=target?Math.hypot(target.group.position.x-p.group.position.x,target.group.position.z-p.group.position.z):Infinity;
-    if(target?(ballDistance>2.35&&playerDistance>1.9):(ballDistance>2.05||b.pos.y>1.85))continue;
-    if(target&&playerDistance<1.12){
+    const humanTackler=humanTeam(p.team),ballReach=humanTackler?3.2:2.25,bodyReach=humanTackler?2.35:1.7;
+    const tackleX=p.tackleDirX??Math.sin(p.facing),tackleZ=p.tackleDirZ??Math.cos(p.facing),tackleAlignment=(tackleX*dx+tackleZ*dz)/(ballDistance||1);
+    if(ballDistance>ballReach||b.pos.y>1.85||tackleAlignment<-.12)continue;
+    if(target&&playerDistance<.9&&ballDistance>2.05){
       const targetFacing=new THREE.Vector3(Math.sin(target.facing),0,Math.cos(target.facing)),toTackler=new THREE.Vector3(p.group.position.x-target.group.position.x,0,p.group.position.z-target.group.position.z).normalize();
-      if(targetFacing.dot(toTackler)<-.72){awardFoul(p,target);p.tackleUntil=0;state.claimFrame=state.frameId;return}
+      const foulSpeed=humanTeam(p.team)?15.8:17.2;
+      if(targetFacing.dot(toTackler)<-.94&&tackleAlignment>.72&&p.tackleApproachSpeed>foulSpeed){awardFoul(p,target);p.tackleUntil=0;state.claimFrame=state.frameId;return}
     }
+    if(target&&playerDistance>bodyReach&&ballDistance>1.35)continue;
     const index=i;b.owner=index;b.receiver=null;b.lastTouch=p.team;b.pos.set(ballX,.37,ballZ);b.vel.set(0,0,0);state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));state.stats.tackles[p.team]++;state.claimFrame=state.frameId;p.tackleUntil=0;
     if(target){const pushX=target.group.position.x-p.group.position.x,pushZ=target.group.position.z-p.group.position.z,pushLen=Math.hypot(pushX,pushZ)||1;target.vel.x+=pushX/pushLen*2;target.vel.z+=pushZ/pushLen*2;target.tackleUntil=0}
     if(humanTeam(p.team))state.controlled[p.team]=index;beep(230,.055,'sine',.018);return;
@@ -364,9 +371,11 @@ function awardFoul(tackler,victim){
   const taker=closest(attackingTeam,spot.x,spot.z),kicker=state.players[taker.index];if(!kicker)return;
   kicker.group.position.set(spot.x-dir*.95,0,spot.z);kicker.vel.set(0,0,0);kicker.facing=dir>0?Math.PI/2:-Math.PI/2;
   state.controlled[attackingTeam]=taker.index;state.shootWas[attackingTeam]=false;state.charge[attackingTeam]=0;
-  state.ball.pos.copy(spot);state.ball.vel.set(0,0,0);state.ball.owner=taker.index;state.ball.lastTouch=attackingTeam;
-  state.stats.fouls[tackler.team]++;state.phase='foul';state.phaseTime=1.2;state.toast=penalty?'CALCIO DI RIGORE':'CALCIO DI PUNIZIONE';state.toastClock=1.2;
-  $('#breakTitle').textContent=penalty?'RIGORE!':'FALLO!';$('#breakSubtitle').textContent=state.toast;$('#breakBanner').classList.remove('hidden');
+  state.ball.pos.copy(spot);state.ball.vel.set(0,0,0);state.ball.owner=taker.index;state.ball.receiver=null;state.ball.lastTouch=attackingTeam;
+  for(const p of state.players){p.vel.multiplyScalar(.12);p.tackleUntil=0}
+  state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));state.pressed[attackingTeam].pass=false;state.pressed[attackingTeam].through=false;state.shootWas[attackingTeam]=false;state.charge[attackingTeam]=0;
+  state.stats.fouls[tackler.team]++;state.phase='foul';state.phaseTime=.9;state.freeKick={team:attackingTeam,takerIndex:taker.index,spot:spot.clone(),penalty,elapsed:0};state.toast=penalty?'CALCIO DI RIGORE':'CALCIO DI PUNIZIONE';state.toastClock=.9;
+  $('#breakTitle').textContent=penalty?'RIGORE!':'FALLO!';$('#breakSubtitle').textContent='GIOCO FERMO · PREPARA LA BATTUTA';$('#breakBanner').classList.remove('hidden');
   beep(740,.2,'sine',.035);
 }
 function resolvePlayerContacts(){
@@ -384,7 +393,7 @@ function startGoalKick(team){
   const keeperIndex=state.players.findIndex(p=>p.team===team&&p.role==='GK');if(keeperIndex<0){resetKickoff(team);return}
   const keeper=state.players[keeperIndex],dir=dirFor(team),ownSide=-dir;
   keeper.group.position.set(ownSide*(FIELD.halfLength-3),0,0);keeper.vel.set(0,0,0);keeper.facing=dir>0?Math.PI/2:-Math.PI/2;
-  state.controlled[team]=keeperIndex;state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));state.goalKick={team,keeperIndex,elapsed:0};state.phase='goalKick';state.phaseTime=0;
+  state.controlled[team]=keeperIndex;state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));state.freeKick=null;state.goalKick={team,keeperIndex,elapsed:0};state.phase='goalKick';state.phaseTime=0;
   state.ball={pos:new THREE.Vector3(keeper.group.position.x+dir*.85,.37,0),vel:new THREE.Vector3(),owner:keeperIndex,receiver:null,spin:new THREE.Vector3(),lastTouch:team};
   state.charge[team]=0;state.shootWas[team]=false;keeper.charge=0;$('#powerFill').style.width='0%';
   state.toast='RINVIO DAL FONDO';state.toastClock=2;$('#statusText').textContent='RINVIO DAL FONDO · □ TIRO CARICATO · ✕ PASSAGGIO';$('#statusText').style.color='#d9ff49';
@@ -393,7 +402,7 @@ function startGoalKick(team){
 function startCorner(team,side,zSide){
   const x=side*(FIELD.halfLength-.75),z=zSide*(FIELD.halfWidth-.75),receiver=closest(team,x,z),player=state.players[receiver.index];
   if(!player){startGoalKick(1-team);return}
-  player.group.position.set(x-side*1.1,0,z-zSide*1.1);player.vel.set(0,0,0);state.controlled[team]=receiver.index;state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));
+  player.group.position.set(x-side*1.1,0,z-zSide*1.1);player.vel.set(0,0,0);state.controlled[team]=receiver.index;state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));state.freeKick=null;
   state.ball={pos:new THREE.Vector3(x,.38,z),vel:new THREE.Vector3(),owner:receiver.index,receiver:null,spin:new THREE.Vector3(),lastTouch:team};
   state.phase='match';state.toast='CALCIO D’ANGOLO';state.toastClock=1.6;
 }
@@ -479,6 +488,23 @@ function updateGoalKick(dt){
   if(state.phase==='goalKick'&&edge(team,'through',input.through)&&state.ball.owner===keeperIndex){cancelPassGesture(team);pass(keeper,input,true)}
   carryBall(dt);
 }
+function updateFreeKick(dt){
+  const restart=state.freeKick;if(!restart){state.phase='match';return}
+  restart.elapsed+=dt;state.toastClock=Math.max(0,state.toastClock-dt);
+  const {team,takerIndex}=restart,taker=state.players[takerIndex];if(!taker){finishFreeKick();return}
+  if(!humanTeam(team)){
+    if(restart.elapsed>.95){const goalDistance=Math.abs(dirFor(team)*FIELD.halfLength-taker.group.position.x);if(restart.penalty||goalDistance<25)shot(taker,{aim:0},restart.penalty?.68:.54);else pass(taker,{x:dirFor(team),z:0,aim:0},false)}
+    if(state.phase==='freeKick')carryBall(dt);return;
+  }
+  state.frameId++;state.controlled[team]=takerIndex;
+  const input=readInput(team);
+  handlePassGesture(taker,input,dt);
+  if(edge(team,'through',input.through)&&state.ball.owner===takerIndex){cancelPassGesture(team);pass(taker,input,true)}
+  if(input.shoot&&state.ball.owner===takerIndex){state.charge[team]=Math.min(1,state.charge[team]+dt/1.1);taker.charge=state.charge[team]}
+  if(!input.shoot&&state.shootWas[team]&&state.charge[team]>0){shot(taker,input,state.charge[team]);state.charge[team]=0;taker.charge=0}
+  state.shootWas[team]=input.shoot;$('#powerFill').style.width=`${Math.round(state.charge[team]*100)}%`;
+  if(state.phase==='freeKick'){$('#statusText').textContent=restart.penalty?'RIGORE · □ TIRA · ✕ PASSA':'PUNIZIONE · □ TIRA · ✕ PASSA';$('#statusText').style.color='#d9ff49';carryBall(dt)}
+}
 function updateKeeperAI(keeper){
   const b=state.ball,owner=b.owner===null?null:state.players[b.owner],ownSide=keeper.team===0?-state.attackDir:state.attackDir,goalX=ownSide*FIELD.halfLength;
   let targetZ=b.pos.z*.2;
@@ -494,7 +520,8 @@ function updateKeeperAI(keeper){
 function update(dt){
   if(!state||state.paused||state.phase==='fulltime')return;
   if(state.phase==='replay'){state.replayClock+=dt;if(state.replayClock>2.65)finishReplay();return}
-  if(state.phase==='foul'){state.phaseTime-=dt;if(state.phaseTime<=0){state.phase='match';$('#breakBanner').classList.add('hidden')}return}
+  if(state.phase==='foul'){state.phaseTime-=dt;if(state.phaseTime<=0){state.phase='freeKick';if(state.freeKick)state.freeKick.elapsed=0;$('#breakBanner').classList.add('hidden');$('#statusText').textContent=state.freeKick?.penalty?'RIGORE · □ TIRA · ✕ PASSA':'PUNIZIONE · □ TIRA · ✕ PASSA';$('#statusText').style.color='#d9ff49'}return}
+  if(state.phase==='freeKick'){updateFreeKick(dt);return}
   if(state.phase==='countdown'||state.phase==='halftime'){state.phaseTime-=dt;if(state.phaseTime<=0){$('#breakBanner').classList.add('hidden');if(state.phase==='halftime')resetKickoff(0);else state.phase='match'}return}
   if(state.phase==='goalKick'){updateGoalKick(dt);return}
   state.clock+=dt;if(state.clock>=state.duration){state.clock=state.duration;updateClock();endMatch();return}if(state.half===1&&state.clock>=state.duration/2){beginSecondHalf();return}
@@ -536,7 +563,7 @@ function drawScene(snapshot=null){
   }else{
     const ballX=snapshot?snapshot.ball.pos[0]:state.ball.pos.x,ballZ=snapshot?snapshot.ball.pos[2]:state.ball.pos.z,controlled=snapshot?null:state.players[state.controlled[0]],playerX=controlled?.group.position.x??ballX,playerZ=controlled?.group.position.z??ballZ,lookX=THREE.MathUtils.clamp(ballX*.42+playerX*.58,-43,43),lookZ=THREE.MathUtils.clamp(ballZ*.5+playerZ*.5,-16,16);
     const desired=new THREE.Vector3(lookX,36,50+lookZ+Math.abs(lookX)*.02);camera.position.lerp(desired,.085);camera.lookAt(lookX,0,lookZ);
-    if(state.toastClock>0&&state.phase==='match'){$('#statusText').textContent=state.toast;$('#statusText').style.color='#d9ff49'}else if($('#statusText').textContent!== 'LIVE · MATCHDAY'){$('#statusText').textContent='LIVE · MATCHDAY';$('#statusText').style.color=''}
+    if(state.phase==='freeKick'){$('#statusText').textContent=state.freeKick?.penalty?'RIGORE · □ TIRA · ✕ PASSA':'PUNIZIONE · □ TIRA · ✕ PASSA';$('#statusText').style.color='#d9ff49'}else if(state.toastClock>0&&state.phase==='match'){$('#statusText').textContent=state.toast;$('#statusText').style.color='#d9ff49'}else if($('#statusText').textContent!== 'LIVE · MATCHDAY'){$('#statusText').textContent='LIVE · MATCHDAY';$('#statusText').style.color=''}
   }
   renderer.render(scene,camera);
 }

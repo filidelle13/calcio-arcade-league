@@ -28,7 +28,7 @@ Sono selezionabili tutte le 20 squadre della Serie A 2026/27: Atalanta, Bologna,
 - Passaggi, filtranti, tiro caricato, scatto con stamina e cambio automatico sul giocatore che riceve la palla, portiere compreso.
 - Portieri controllabili quando hanno la palla, porte più ampie, pali e traversa con collisioni e reti attraversabili dagli omini.
 - Le parate dipendono da posizione, altezza e velocità del tiro: la porta resta attaccabile anche contro la CPU.
-- I contrasti usano un'area di contatto orientata. Un contrasto da dietro che manca la palla può causare un fallo; il gioco assegna punizione o rigore in base alla posizione. Le collisioni dei giocatori non assegnano il possesso da sole.
+- Il contrasto è un affondo direzionale: se entri nella traiettoria del pallone puoi recuperarlo anche contro la CPU, con una finestra di contatto più generosa per chi gioca. Il fallo viene fischiato solo per un intervento veloce da dietro che raggiunge il giocatore prima del pallone. Al fischio il cronometro si ferma, la palla viene piazzata e la punizione o il rigore si battono con i normali comandi di tiro e passaggio.
 
 ## Tastiera
 
