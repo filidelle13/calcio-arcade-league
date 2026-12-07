@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CALCIO // Arcade League</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {"imports":{"three":"./node_modules/three/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">◆</span><span>CALCIO</span><small>ARCADE LEAGUE</small></div>
+      <div class="status-pill"><i></i><span id="statusText">PRONTO AL KICK-OFF</span><span id="padStatus" class="pad-status">· COLLEGA UN CONTROLLER</span></div>
+    </header>
+
+    <section id="menu" class="panel menu-panel">
+      <div class="hero-copy">
+        <p class="eyebrow">ARCADE LEAGUE · CALCIO D'INIZIO</p>
+        <h1>Scendi in campo.<br><em>Fatti sentire.</em></h1>
+        <p class="subcopy">Undici contro undici. Leggi il campo, combina con la squadra e scegli come chiudere l'azione.</p>
+      </div>
+      <div class="setup-grid">
+        <div class="card mode-card">
+          <label>MODALITÀ</label>
+          <div class="mode-buttons"><button class="mode active" data-mode="ai">VS AI <small>1 PLAYER</small></button><button class="mode" data-mode="local">VERSUS <small>2 PLAYER</small></button></div>
+          <p class="hint">Gioca con tastiera, controller o touch.</p>
+        </div>
+        <div class="card team-card"><label>TU GIOCHI CON · SERIE A 26/27</label><div id="teamPicker" class="team-picker"></div></div>
+        <div class="card team-card opponent-card"><label>AVVERSARIO · SERIE A 26/27</label><div id="opponentPicker" class="team-picker"></div></div>
+      </div>
+      <div class="match-settings">
+        <label for="difficulty">DIFFICOLTÀ</label>
+        <select id="difficulty"><option value="easy">Tranquilla</option><option value="normal" selected>Competitiva</option><option value="hard">Campione</option></select>
+        <label for="duration">DURATA</label>
+        <select id="duration"><option value="90">Rapida · 90 secondi</option><option value="150" selected>Standard · 2:30</option><option value="240">Lunga · 4 minuti</option></select>
+      </div>
+      <button id="startBtn" class="primary-btn">INIZIA PARTITA <span>→</span></button>
+      <div class="controls-note"><b>CONTROLLER PS5</b> — collegalo via USB o Bluetooth e premi un tasto</div>
+      <div class="menu-controls"><b>TASTIERA</b>  P1 WASD / frecce · SPACE tira e carica · E tieni alto / E×2 forte · R filtrante · X contrasto · SHIFT scatto · Q cambio <span>·</span> P2 IJKL · U tiro · O tieni alto / O×2 forte · Y filtrante · H contrasto · N scatto · P cambio</div>
+    </section>
+
+    <section id="game" class="game-wrap hidden">
+      <div class="scoreboard"><div class="score-team home"><b id="homeName">HOME</b><strong id="homeScore">0</strong></div><div class="clock"><span id="minute">00:00</span><small id="halfLabel">1° TEMPO</small></div><div class="score-team away"><strong id="awayScore">0</strong><b id="awayName">AWAY</b></div></div>
+      <div id="pitch3d" tabindex="0" aria-label="Campo da calcio 3D"></div>
+      <div id="goalKickHint" class="goal-kick-hint hidden">RINVIO DAL FONDO <small>✕ tieni premuto: passaggio alto · ✕×2: passaggio forte · □ tiro</small></div>
+      <div class="game-help"><span><b>LEVETTA</b> movimento · <b>✕</b> tieni: passaggio alto · <b>✕×2</b> passaggio forte · <b>△</b> filtrante · <b>□</b> tieni: più forte e alto · <b>◯</b> contrasto · <b>L1</b> cambio · <b>R2</b> scatto</span><div><button id="soundBtn">♫ AUDIO</button> <button id="pauseBtn">Ⅱ PAUSA</button></div></div>
+      <div class="power-hud"><span>□ TIRO · BASSO → ALTO</span><div><i id="powerFill"></i></div></div>
+      <div id="goalBanner" class="goal-banner hidden"><span>GOOOAL!</span><small id="goalText">CHE GOL!</small></div>
+      <div id="replayPanel" class="replay-panel hidden"><div><span class="replay-tag">REPLAY</span><b id="replayTitle">MOMENTO MAGICO</b></div><button id="skipReplay">SALTA ↗</button></div>
+      <div id="breakBanner" class="break-banner hidden"><span id="breakTitle">INTERVALLO</span><small id="breakSubtitle">PREPARATI PER IL SECONDO TEMPO</small></div>
+      <div id="fulltime" class="fulltime hidden"><div class="fulltime-card"><span class="eyebrow">FISCHIO FINALE</span><h2 id="resultTitle">VITTORIA!</h2><p id="resultScore">INTER 2 — 1 MILAN</p><div class="result-stats" id="resultStats"></div><button id="rematchBtn" class="primary-btn">RIVINCITA ↻</button><button id="menuBtn" class="secondary-btn">TORNA AL MENU</button></div></div>
+      <div id="pauseCurtain" class="pause-curtain hidden"><div><span>PARTITA IN PAUSA</span><button id="resumeBtn" class="primary-btn">RIPRENDI ▶</button><button id="exitMatchBtn" class="secondary-btn">ESCI AL MENU</button></div></div>
+      <div class="touch-controls" aria-label="Comandi touch">
+        <div class="touch-dpad"><button data-key="w">▲</button><div><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button></div></div>
+        <div class="touch-actions"><button data-key=" ">TIRO</button><button data-key="e">PASSA</button><button data-key="x" aria-label="Contrasto">TACKLE</button><button data-key="shift">SCATTO</button><button data-key="q">CAMBIO</button></div>
+      </div>
+    </section>
+    <footer><span>CALCIO ARCADE LEAGUE</span><span>Gioca nel browser · nessun download</span></footer>
+  </main>
+  <script type="module" src="game3d.js"></script>
+</body>
+</html>
