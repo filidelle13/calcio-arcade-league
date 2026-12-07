@@ -349,10 +349,10 @@ function resolveTackleContacts(){
     const humanTackler=humanTeam(p.team),ballReach=humanTackler?3.2:2.25,bodyReach=humanTackler?2.35:1.7;
     const tackleX=p.tackleDirX??Math.sin(p.facing),tackleZ=p.tackleDirZ??Math.cos(p.facing),tackleAlignment=(tackleX*dx+tackleZ*dz)/(ballDistance||1);
     if(ballDistance>ballReach||b.pos.y>1.85||tackleAlignment<-.12)continue;
-    if(target&&playerDistance<.9&&ballDistance>2.05){
+    if(target&&playerDistance<1.08&&ballDistance>1.5){
       const targetFacing=new THREE.Vector3(Math.sin(target.facing),0,Math.cos(target.facing)),toTackler=new THREE.Vector3(p.group.position.x-target.group.position.x,0,p.group.position.z-target.group.position.z).normalize();
-      const foulSpeed=humanTeam(p.team)?15.8:17.2;
-      if(targetFacing.dot(toTackler)<-.94&&tackleAlignment>.72&&p.tackleApproachSpeed>foulSpeed){awardFoul(p,target);p.tackleUntil=0;state.claimFrame=state.frameId;return}
+      const foulSpeed=humanTeam(p.team)?15.8:16.3;
+      if(targetFacing.dot(toTackler)<-.94&&tackleAlignment>.82&&p.tackleApproachSpeed>foulSpeed){awardFoul(p,target);p.tackleUntil=0;state.claimFrame=state.frameId;return}
     }
     if(target&&playerDistance>bodyReach&&ballDistance>1.35)continue;
     const index=i;b.owner=index;b.receiver=null;b.lastTouch=p.team;b.pos.set(ballX,.37,ballZ);b.vel.set(0,0,0);state.passGesture.forEach(g=>Object.assign(g,newPassGesture()));state.stats.tackles[p.team]++;state.claimFrame=state.frameId;p.tackleUntil=0;
